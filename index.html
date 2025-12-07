@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Quiz Game</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg, #1e3c72, #2a5298, #1e3c72);
+  color: #fff;
+  text-align: center;
+  padding: 20px;
+  min-height: 100vh;
+}
+#quizWrapper {
+  max-width: 800px;
+  margin: 0 auto;
+  background: rgba(0,0,0,0.7);
+  padding: 25px;
+  border-radius: 15px;
+  box-shadow: 0 0 20px rgba(0,0,0,0.5);
+}
+h1 { margin-bottom: 10px; }
+#topicsList button, #startBtn, #nextBtn, #diffBtns button {
+  margin: 5px;
+  padding: 10px 18px;
+  cursor: pointer;
+  border: none;
+  border-radius: 10px;
+  transition: 0.3s;
+  background: #ff9800;
+  color: #000;
+  font-weight: bold;
+}
+#topicsList button.active, #diffBtns button.active { background: #4caf50; color: #fff; }
+#answers button {
+  display: block;
+  margin: 10px auto;
+  padding: 12px 20px;
+  width: 85%;
+  border-radius: 12px;
+  cursor: pointer;
+  border: 2px solid #fff;
+  background: #2196f3;
+  color: #fff;
+  font-size: 16px;
+  transition: 0.3s;
+}
+#answers button:hover { transform: scale(1.05); }
+#answers button.correct { background: #4caf50; }
+#answers button.wrong { background: #f44336; }
+#scoreboard { margin: 15px 0; font-size: 1.2em; }
+#timerWrap, #progressContainer {
+  width: 100%;
+  background: #ddd;
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 10px 0;
+  height: 22px;
+}
+#timerFill { height:100%; background:#00e676; width:100%; transition: width 1s linear; }
+#progressBar { height:100%; background:#ffeb3b; width:0%; transition:width 0.5s; }
+.heart { color:red; font-size:22px; margin:0 4px; display:inline-block; animation:beat 1s infinite; }
+@keyframes beat { 0%,100%{transform:scale(1);} 50%{transform:scale(1.3);} }
+.small{font-size:14px;}
+.big{font-size:24px;font-weight:bold;}
+#questionImg { max-width:100%; border-radius:12px; margin:15px 0; box-shadow: 0 0 10px #000; }
+</style>
+</head>
+<body>
+
+<div id="quizWrapper">
+<h1>Ultimate Quiz Game</h1>
+
+<div id="topicsList">
+<button onclick="selectTopic('Math')">Math</button>
+<button onclick="selectTopic('Science')">Science</button>
+<button onclick="selectTopic('History')">History</button>
+</div>
+
+<div id="diffBtns">
+<button onclick="selectLevel('easy')">Easy</button>
+<button onclick="selectLevel('medium')">Medium</button>
+<button onclick="selectLevel('hard')">Hard</button>
+</div>
+
+<h2 id="currentTopic">Select Topic</h2>
+<div id="diffTag">Level</div>
+
+<div id="timerWrap"><div id="timerFill"></div></div>
+<div id="timerText"></div>
+
+<h3 id="question"></h3>
+<img id="questionImg" src="" style="display:none">
+
+<div id="answers"></div>
+<button id="startBtn">Start Quiz</button>
+<button id="nextBtn" style="display:none">Next Question</button>
+
+<div id="scoreboard"></div>
+<div>Score: <span id="score">0</span> | Lives: <span id="livesCount">3</span> | Percent: <span id="percent">0</span>% | Out Of: <span id="total">0</span></div>
+<div id="livesWrap"></div>
+
+<div id="progressContainer"><div id="progressBar"></div></div>
+</div>
+
+<audio id="correctSound" src="https://freesound.org/data/previews/320/320655_5260875-lq.mp3"></audio>
+<audio id="wrongSound" src="https://freesound.org/data/previews/341/341695_3248244-lq.mp3"></audio>
+
+<script>
+/* ---------------- Question Bank ---------------- */
+const BANK = {
+Math: [
+{q:"2+2=?", a:["3","4","5","6"], correct:1, difficulty:"easy", img:""},
+{q:"5*6=?", a:["11","30","25","15"], correct:1, difficulty:"easy", img:""},
+{q:"√49=?", a:["5","6","7","8"], correct:2, difficulty:"medium", img:""},
+{q:"12^2=?", a:["144","124","154","142"], correct:0, difficulty:"medium", img:""},
+{q:"Integral of x dx?", a:["x","x^2/2 + C","1/x","x^3/3"], correct:1, difficulty:"hard", img:""},
+{q:"Derivative of sin(x)?", a:["cos(x)","-cos(x)","sin(x)","-sin(x)"], correct:0, difficulty:"hard", img:""},
+{q:"15% of 200?", a:["20","25","30","35"], correct:2, difficulty:"easy", img:""},
+{q:"2x+3=11, x=?", a:["3","4","5","6"], correct:1, difficulty:"easy", img:""},
+{q:"Factor x^2-9", a:["(x+3)(x-3)","(x+9)(x-1)","(x-9)(x+1)","x^2+9"], correct:0, difficulty:"medium", img:""},
+{q:"Derivative of x^2?", a:["x","2x","x^2","2"], correct:1, difficulty:"medium", img:""},
+{q:"Area of circle r=7?", a:["154","144","160","150"], correct:0, difficulty:"medium", img:""},
+{q:"7*8=?", a:["54","56","58","60"], correct:1, difficulty:"easy", img:""},
+{q:"Solve x^2-16=0", a:["4","-4","±4","0"], correct:2, difficulty:"medium", img:""},
+{q:"5+7*2=?", a:["19","24","17","26"], correct:2, difficulty:"easy", img:""},
+{q:"Cube root of 27?", a:["3","9","6","1"], correct:0, difficulty:"medium", img:""},
+{q:"Simplify: 2(x+3)", a:["2x+6","2x+3","x+6","x+3"], correct:0, difficulty:"easy", img:""},
+{q:"Solve: 3x=12", a:["2","3","4","5"], correct:2, difficulty:"easy", img:""},
+{q:"Derivative of cos(x)?", a:["sin(x)","-sin(x)","cos(x)","-cos(x)"], correct:1, difficulty:"hard", img:""},
+{q:"Integrate 2x dx?", a:["x^2+C","2x^2","x^2/2","x^2/4"], correct:0, difficulty:"hard", img:""},
+{q:"8*7=?", a:["54","56","58","60"], correct:1, difficulty:"easy", img:""},
+{q:"Simplify: 3(2x+5)", a:["6x+15","5x+3","6x+5","2x+8"], correct:0, difficulty:"medium", img:""},
+{q:"Solve: x/5=3", a:["10","15","12","5"], correct:1, difficulty:"easy", img:""},
+{q:"Factor x^2+5x+6", a:["(x+2)(x+3)","(x+1)(x+6)","(x+2)(x+6)","(x+3)(x+6)"], correct:0, difficulty:"medium", img:""},
+{q:"Derivative of e^x?", a:["e^x","x^e","1","e"], correct:0, difficulty:"hard", img:""},
+{q:"Integral of 1/x dx?", a:["ln|x|+C","1/x","x","x^2/2"], correct:0, difficulty:"hard", img:""},
+{q:"5*9=?", a:["45","40","55","50"], correct:0, difficulty:"easy", img:""},
+{q:"10-4*2=?", a:["2","4","8","6"], correct:0, difficulty:"easy", img:""},
+{q:"Solve x^2-25=0", a:["5","-5","±5","0"], correct:2, difficulty:"medium", img:""},
+{q:"Area of rectangle 5x8?", a:["40","30","35","45"], correct:0, difficulty:"easy", img:""},
+{q:"Volume of cube side 3?", a:["27","9","18","12"], correct:0, difficulty:"medium", img:""},
+{q:"Simplify: 4(x+2)", a:["4x+8","4x+2","x+8","x+2"], correct:0, difficulty:"easy", img:""},
+{q:"Solve 6x=18", a:["2","3","4","5"], correct:1, difficulty:"easy", img:""},
+{q:"7+8*2=?", a:["22","23","24","25"], correct:2, difficulty:"easy", img:""},
+{q:"Square root of 81?", a:["9","8","7","6"], correct:0, difficulty:"medium", img:""},
+{q:"Factor x^2-4x+4", a:["(x-2)^2","(x+2)^2","(x-4)(x+1)","(x-1)(x-4)"], correct:0, difficulty:"medium", img:""},
+{q:"Simplify: 5(x+3)", a:["5x+15","5x+3","x+15","x+3"], correct:0, difficulty:"easy", img:""},
+{q:"Derivative of ln(x)?", a:["1/x","x","ln(x)","x^2"], correct:0, difficulty:"hard", img:""},
+{q:"Integral of sin(x) dx?", a:["-cos(x)+C","cos(x)","sin(x)","-sin(x)"], correct:0, difficulty:"hard", img:""},
+{q:"9*6=?", a:["54","56","58","60"], correct:0, difficulty:"easy", img:""},
+{q:"Solve x/3=5", a:["15","12","10","8"], correct:0, difficulty:"easy", img:""},
+{q:"Factor x^2-6x+9", a:["(x-3)^2","(x+3)^2","(x-9)(x+1)","(x-1)(x+9)"], correct:0, difficulty:"medium", img:""},
+{q:"Area of triangle b=8,h=5?", a:["20","25","15","30"], correct:0, difficulty:"easy", img:""},
+{q:"Cube root of 64?", a:["4","3","2","8"], correct:0, difficulty:"medium", img:""},
+{q:"Simplify: 2(x+5)", a:["2x+10","2x+5","x+10","x+5"], correct:0, difficulty:"easy", img:""},
+{q:"Solve 4x=16", a:["2","3","4","5"], correct:2, difficulty:"easy", img:""},
+{q:"Derivative of tan(x)?", a:["sec^2(x)","cos^2(x)","tan^2(x)","1"], correct:0, difficulty:"hard", img:""},
+{q:"Integral of cos(x) dx?", a:["sin(x)+C","cos(x)","-sin(x)","-cos(x)"], correct:0, difficulty:"hard", img:""}
+],
+Science:[
+{q:"Water formula?", a:["H2O","CO2","O2","NaCl"], correct:0, difficulty:"easy", img:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Water_molecule_3D.svg/1200px-Water_molecule_3D.svg.png"},
+{q:"Planet closest to Sun?", a:["Earth","Venus","Mercury","Mars"], correct:2, difficulty:"easy", img:"https://upload.wikimedia.org/wikipedia/commons/4/4a/Mercury_in_true_color.jpg"},
+{q:"Atomic number of C?", a:["6","8","12","14"], correct:0, difficulty:"medium", img:""},
+{q:"Force = mass * ?", a:["Velocity","Acceleration","Speed","Pressure"], correct:1, difficulty:"medium", img:""},
+{q:"Who proposed relativity?", a:["Newton","Einstein","Tesla","Galileo"], correct:1, difficulty:"hard", img:"https://upload.wikimedia.org/wikipedia/commons/d/d3/Albert_Einstein_Head.jpg"},
+{q:"Boiling point of water?", a:["90°C","95°C","100°C","105°C"], correct:2, difficulty:"easy", img:""},
+{q:"Symbol of Sodium?", a:["Na","S","N","So"], correct:0, difficulty:"easy", img:""},
+{q:"Largest planet?", a:["Earth","Jupiter","Mars","Saturn"], correct:1, difficulty:"medium", img:""},
+{q:"Photosynthesis occurs in?", a:["Roots","Leaves","Stem","Flowers"], correct:1, difficulty:"easy", img:""},
+{q:"Speed of light?", a:["3x10^8 m/s","3x10^6 m/s","3x10^5 m/s","3x10^7 m/s"], correct:0, difficulty:"hard", img:""},
+{q:"DNA stands for?", a:["Deoxyribonucleic acid","Dioxyribonucleic acid","Deoxyribose acid","Deoxynucleic acid"], correct:0, difficulty:"medium", img:""},
+{q:"Human heart has how many chambers?", a:["2","3","4","5"], correct:2, difficulty:"easy", img:""},
+{q:"Electric current unit?", a:["Volt","Ampere","Ohm","Watt"], correct:1, difficulty:"easy", img:""},
+{q:"Light travels fastest in?", a:["Air","Vacuum","Water","Glass"], correct:1, difficulty:"medium", img:""},
+{q:"Human brain weight approx?", a:["1 kg","1.4 kg","2 kg","0.5 kg"], correct:1, difficulty:"medium", img:""},
+{q:"Acid in lemon?", a:["Citric","Sulfuric","Hydrochloric","Nitric"], correct:0, difficulty:"easy", img:""},
+{q:"Force unit?", a:["Newton","Joule","Pascal","Watt"], correct:0, difficulty:"easy", img:""},
+{q:"Earth revolves around?", a:["Moon","Sun","Mars","Venus"], correct:1, difficulty:"easy", img:""},
+{q:"Sound travels fastest in?", a:["Air","Water","Steel","Vacuum"], correct:2, difficulty:"medium", img:""},
+{q:"pH of neutral solution?", a:["0","7","14","1"], correct:1, difficulty:"easy", img:""},
+{q:"First man on moon?", a:["Neil Armstrong","Buzz Aldrin","Yuri Gagarin","Michael Collins"], correct:0, difficulty:"easy", img:""},
+{q:"What is gravity?", a:["Force","Mass","Acceleration","Energy"], correct:0, difficulty:"medium", img:""},
+{q:"Bohr model is for?", a:["Atom","Molecule","Electron","Neutron"], correct:0, difficulty:"medium", img:""},
+{q:"H2SO4 is?", a:["Hydrochloric acid","Sulfuric acid","Nitric acid","Acetic acid"], correct:1, difficulty:"medium", img:""},
+{q:"Mitochondria function?", a:["Energy production","Protein synthesis","Photosynthesis","Respiration"], correct:0, difficulty:"medium", img:""},
+{q:"Electric resistance unit?", a:["Volt","Ampere","Ohm","Watt"], correct:2, difficulty:"easy", img:""},
+{q:"Earth is which planet?", a:["3rd","2nd","4th","1st"], correct:0, difficulty:"easy", img:""},
+{q:"Atomic number of O?", a:["6","8","7","9"], correct:1, difficulty:"medium", img:""},
+{q:"What gas do humans exhale?", a:["Oxygen","Carbon Dioxide","Nitrogen","Hydrogen"], correct:1, difficulty:"easy", img:""},
+{q:"Unit of work?", a:["Newton","Joule","Pascal","Watt"], correct:1, difficulty:"easy", img:""},
+{q:"Plants get energy from?", a:["Soil","Sunlight","Water","Air"], correct:1, difficulty:"easy", img:""},
+{q:"Hottest planet?", a:["Mercury","Venus","Mars","Jupiter"], correct:1, difficulty:"medium", img:""},
+{q:"Who invented telephone?", a:["Edison","Bell","Tesla","Faraday"], correct:1, difficulty:"medium", img:""}
+],
+History:[
+{q:"First President of USA?", a:["Abraham Lincoln","George Washington","John Adams","Thomas Jefferson"], correct:1, difficulty:"easy", img:"https://upload.wikimedia.org/wikipedia/commons/6/6f/George_Washington_by_Gilbert_Stuart%2C_1797.jpg"},
+{q:"Year of French Revolution?", a:["1789","1799","1800","1776"], correct:0, difficulty:"medium", img:""},
+{q:"Who discovered America?", a:["Columbus","Vasco","Magellan","Cortez"], correct:0, difficulty:"easy", img:""},
+{q:"World War I start?", a:["1914","1918","1939","1945"], correct:0, difficulty:"medium", img:""},
+{q:"World War II end?", a:["1945","1939","1918","1914"], correct:0, difficulty:"medium", img:""},
+{q:"Great Wall located in?", a:["India","China","Japan","Korea"], correct:1, difficulty:"easy", img:""},
+{q:"Who was Napoleon?", a:["King","Emperor","President","General"], correct:1, difficulty:"medium", img:""},
+{q:"First man to step on moon?", a:["Neil Armstrong","Buzz Aldrin","Yuri Gagarin","Michael Collins"], correct:0, difficulty:"easy", img:""},
+{q:"Independence of India?", a:["1947","1945","1950","1939"], correct:0, difficulty:"easy", img:""},
+{q:"Berlin Wall fell in?", a:["1989","1990","1991","1987"], correct:0, difficulty:"medium", img:""},
+{q:"Who invented printing press?", a:["Gutenberg","Tesla","Newton","Edison"], correct:0, difficulty:"medium", img:""},
+{q:"Colosseum located in?", a:["Rome","Athens","Paris","London"], correct:0, difficulty:"easy", img:""},
+{q:"Industrial revolution started in?", a:["USA","UK","Germany","France"], correct:1, difficulty:"medium", img:""},
+{q:"Titanic sank in?", a:["1912","1910","1914","1905"], correct:0, difficulty:"medium", img:""},
+{q:"First human civilization?", a:["Mesopotamia","Egypt","Greece","China"], correct:0, difficulty:"hard", img:""},
+{q:"Renaissance began in?", a:["Italy","France","England","Germany"], correct:0, difficulty:"medium", img:""},
+{q:"Magna Carta signed in?", a:["1215","1214","1220","1200"], correct:0, difficulty:"medium", img:""},
+{q:"Cold War between?", a:["USA & USSR","USA & Germany","USA & China","USA & UK"], correct:0, difficulty:"medium", img:""},
+{q:"American Civil War?", a:["1861-1865","1860-1865","1861-1860","1865-1870"], correct:0, difficulty:"medium", img:""},
+{q:"Who was Julius Caesar?", a:["Roman General","Egyptian King","Greek Philosopher","French King"], correct:0, difficulty:"medium", img:""},
+{q:"Who built pyramids?", a:["Egyptians","Romans","Greeks","Babylonians"], correct:0, difficulty:"easy", img:""},
+{q:"Who discovered penicillin?", a:["Alexander Fleming","Marie Curie","Newton","Einstein"], correct:0, difficulty:"medium", img:""},
+{q:"Who wrote Mahabharata?", a:["Vyasa","Kalidasa","Tulsidas","Valmiki"], correct:0, difficulty:"hard", img:""},
+{q:"Who was Ashoka?", a:["Indian Emperor","Egyptian King","Roman Emperor","Greek King"], correct:0, difficulty:"medium", img:""},
+{q:"Who started Mughal Empire?", a:["Babur","Akbar","Shah Jahan","Aurangzeb"], correct:0, difficulty:"medium", img:""},
+{q:"Battle of Plassey?", a:["1757","1764","1748","1776"], correct:0, difficulty:"medium", img:""},
+{q:"Who was Genghis Khan?", a:["Mongol Leader","Chinese Emperor","Japanese Shogun","Persian King"], correct:0, difficulty:"medium", img:""},
+{q:"Who invented steam engine?", a:["James Watt","Tesla","Edison","Newton"], correct:0, difficulty:"medium", img:""},
+{q:"Who was Leonardo da Vinci?", a:["Artist & Inventor","King","Scientist","Explorer"], correct:0, difficulty:"medium", img:""},
+{q:"Who was Cleopatra?", a:["Egyptian Queen","Roman Queen","Greek Queen","Persian Queen"], correct:0, difficulty:"medium", img:""},
+{q:"Who discovered America?", a:["Columbus","Magellan","Vasco","Cortez"], correct:0, difficulty:"easy", img:""}
+]
+};
+
+/* ---------------- Variables ---------------- */
+let selectedTopic = null, selectedLevel='easy', pool=[], qIndex=0, score=0, lives=3, timeLeft=0, timerRef=null;
+const DIFF={easy:{time:18, points:1}, medium:{time:14, points:2}, hard:{time:10, points:3}};
+
+const currentTopicEl=document.getElementById('currentTopic');
+const questionEl=document.getElementById('question');
+const questionImg=document.getElementById('questionImg');
+const answersEl=document.getElementById('answers');
+const startBtn=document.getElementById('startBtn');
+const nextBtn=document.getElementById('nextBtn');
+const scoreEl=document.getElementById('score');
+const livesCount=document.getElementById('livesCount');
+const diffTag=document.getElementById('diffTag');
+const timerText=document.getElementById('timerText');
+const timerFill=document.getElementById('timerFill');
+const progressBar=document.getElementById('progressBar');
+const scoreboard=document.getElementById('scoreboard');
+const livesWrap=document.getElementById('livesWrap');
+const percentEl=document.getElementById('percent');
+const totalEl=document.getElementById('total');
+const correctSound=document.getElementById('correctSound');
+const wrongSound=document.getElementById('wrongSound');
+
+/* ---------------- Functions ---------------- */
+function selectTopic(topic){ selectedTopic=topic; currentTopicEl.textContent='Topic: '+topic; score=0; lives=3; qIndex=0; scoreEl.textContent=score; livesCount.textContent=lives; percentEl.textContent='0'; totalEl.textContent='0'; diffTag.textContent=selectedLevel.toUpperCase(); }
+function selectLevel(lvl){ selectedLevel=lvl; diffTag.textContent=lvl.toUpperCase(); }
+
+startBtn.addEventListener('click', ()=>{
+if(!selectedTopic){ alert('Choose a topic'); return; }
+preparePool();
+if(pool.length===0){ alert('No questions'); return; }
+startBtn.style.display='none'; nextBtn.style.display='none'; qIndex=0; score=0; lives=3; scoreEl.textContent=score; livesCount.textContent=lives; percentEl.textContent='0'; totalEl.textContent=pool.length; showQuestion();
+});
+
+function preparePool(){ const raw=BANK[selectedTopic]?[...BANK[selectedTopic]]:[]; const preferred=raw.filter(q=>q.difficulty===selectedLevel); const others=raw.filter(q=>q.difficulty!==selectedLevel); pool=shuffle([...preferred,...others]); }
+function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+
+function showQuestion(){
+if(qIndex>=pool.length || lives<=0){ finishGame(); return; }
+const q=pool[qIndex];
+questionEl.textContent=(qIndex+1)+'. '+q.q;
+if(q.img){ questionImg.src=q.img; questionImg.style.display='block'; } else{ questionImg.style.display='none'; }
+answersEl.innerHTML='';
+for(let i=0;i<q.a.length;i++){
+  const btn=document.createElement('button'); btn.className='answer'; btn.textContent=q.a[i]; btn.onclick=()=>selectAnswer(i); answersEl.appendChild(btn);
+}
+const cfg=DIFF[q.difficulty]||DIFF['medium'];
+diffTag.textContent=q.difficulty.toUpperCase()+' • '+cfg.points+'pt';
+startTimer(cfg.time);
+nextBtn.style.display='none';
+scoreboard.innerHTML='';
+updateProgress();
+}
+
+function startTimer(seconds){ clearInterval(timerRef); timeLeft=seconds; timerText.textContent='⏱ Time: '+timeLeft+'s'; timerFill.style.width='100%';
+timerRef=setInterval(()=>{
+  timeLeft--; timerText.textContent='⏱ Time: '+Math.max(0,timeLeft)+'s'; timerFill.style.width=(timeLeft/seconds*100)+'%';
+  if(timeLeft<=0){ clearInterval(timerRef); revealAnswer(null,true); }
+},1000);
+}
+
+function selectAnswer(choice){
+clearInterval(timerRef); const q=pool[qIndex]; const cfg=DIFF[q.difficulty]||DIFF['medium'];
+Array.from(answersEl.children).forEach(b=>b.disabled=true);
+if(choice===q.correct){ answersEl.children[choice].classList.add('correct'); score+=cfg.points; scoreEl.textContent=score; correctSound.play(); }
+else{ if(choice!==null)answersEl.children[choice].classList.add('wrong'); lives=Math.max(0,lives-1); livesCount.textContent=lives; wrongSound.play(); }
+revealAnswer(choice,false); nextBtn.style.display='inline-block';
+}
+
+function revealAnswer(selectedIndex,timedOut=false){
+const q=pool[qIndex]; Array.from(answersEl.children).forEach((b,i)=>{ if(i===q.correct)b.classList.add('correct'); });
+scoreboard.innerHTML=`<div class="small">Correct: <b>${q.a[q.correct]}</b></div>` + (timedOut?'<div class="small" style="color:red">Time Up!</div>':'');
+populateLives(); percentEl.textContent=Math.round(score/(pool.length*3)*100);
+}
+
+function populateLives(){ livesWrap.innerHTML=''; for(let i=0;i<lives;i++){ const s=document.createElement('span'); s.className='heart'; s.textContent='❤'; livesWrap.appendChild(s); } }
+
+nextBtn.addEventListener('click',()=>{ qIndex++; if(lives<=0){ finishGame(); return; } showQuestion(); });
+
+function updateProgress(){ progressBar.style.width=(qIndex/pool.length*100)+'%'; }
+
+function finishGame(){ clearInterval(timerRef); questionEl.textContent='Quiz Finished!'; answersEl.innerHTML=''; questionImg.style.display='none'; timerText.textContent=''; timerFill.style.width='0%'; progressBar.style.width='100%'; scoreboard.innerHTML=`<div class="big">Final Score: ${score}</div>`; percentEl.textContent=Math.round(score/(pool.length*3)*100); }
+</script>
+
+</body>
+</html>
